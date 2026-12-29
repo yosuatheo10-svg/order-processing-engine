@@ -1,0 +1,115 @@
+---
+- name: 1. Memperbarui cache apt dan memasang paket prasyarat
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - ufw
+      - python3-docker
+      - python3-debian
+    state: present
+
+- name: 2. Membuat akun non-root operasional
+  ansible.builtin.user:
+    name: "{{ ops_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+    create_home: true
+    state: present
+
+- name: 3. Menanamkan SSH public key untuk akun operasional
+  ansible.posix.authorized_key:
+    user: "{{ ops_user }}"
+    state: present
+    key: "{{ lookup('ansible.builtin.file', ssh_public_key_file) }}"
+
+- name: 3b. Izin sudo tanpa password HANYA untuk melihat status firewall
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/91-devops-ops
+    content: "{{ ops_user }} ALL=(root) NOPASSWD: /usr/sbin/ufw status, /usr/sbin/ufw status verbose\n"
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: 4. Aturan UFW untuk port 22 dan 8080 (dipasang SEBELUM firewall aktif)
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "22"
+    - "{{ app_port | string }}"
+
+- name: 5. Mengaktifkan UFW dengan default deny incoming
+  community.general.ufw:
+    state: enabled
+    default: deny
+    direction: incoming
+
+- name: 6. Mendaftarkan repositori resmi Docker beserta GPG key
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: "{{ docker_repo_url }}"
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    architectures: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+    signed_by: "{{ docker_repo_url }}/gpg"
+    state: present
+  when: docker_use_official_repo
+
+- name: 6b. Memasang Docker Engine, CLI, Buildx, dan Compose
+  ansible.builtin.apt:
+    name: "{{ docker_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 0
+
+- name: 7. Memastikan daemon Docker aktif dan berjalan saat boot
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: 8. Membuat folder aplikasi
+  ansible.builtin.file:
+    path: "{{ app_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [backend, frontend, deployments]
+
+- name: 9. Menyalin berkas aplikasi
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item.src }}"
+    dest: "{{ app_dir }}/{{ item.dest }}"
+    mode: preserve
+  loop:
+    - {src: backend/src, dest: backend/}
+    - {src: backend/package.json, dest: backend/}
+    - {src: backend/package-lock.json, dest: backend/}
+    - {src: backend/Dockerfile, dest: backend/}
+    - {src: frontend/, dest: frontend/}
+    - {src: deployments/docker-compose.yml, dest: deployments/}
+    - {src: deployments/monitoring, dest: deployments/}
+
+- name: 10. Menulis rahasia dari Ansible Vault
+  ansible.builtin.copy:
+    dest: "{{ app_dir }}/deployments/{{ item.file }}"
+    content: "{{ item.content }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {file: .env, content: "POSTGRES_PASSWORD={{ vault_postgres_password }}\n", mode: "0600"}
+    - {file: monitoring/discord_webhook, content: "{{ vault_discord_webhook }}", mode: "0644"}
+  no_log: true
+
+- name: 11. Menjalankan aplikasi
+  ansible.builtin.command:
+    cmd: docker compose -f deployments/docker-compose.yml up -d --build postgres redis api worker frontend
+    chdir: "{{ app_dir }}"
+  environment:
+    IMAGE_TAG: "{{ image_tag }}"
+  register: compose
+  changed_when: "'Started' in compose.stderr or 'Created' in compose.stderr"

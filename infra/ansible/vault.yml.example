@@ -1,0 +1,2 @@
+vault_postgres_password: "ganti_password"
+vault_discord_webhook: "https://discord.com/api/webhooks/..."

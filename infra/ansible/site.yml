@@ -1,0 +1,7 @@
+---
+- name: Konfigurasi server order-processing-engine
+  hosts: target_servers
+  become: true
+  gather_facts: true
+  vars_files: [vault.yml]
+  roles: [docker_server]

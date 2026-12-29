@@ -1,0 +1,14 @@
+---
+ops_user: devops_ops
+ssh_public_key_file: "~/.ssh/mk40_iac_key.pub"
+docker_repo_url: https://download.docker.com/linux/ubuntu
+docker_use_official_repo: true
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+app_dir: /opt/order-processing-engine
+image_tag: "1.1.0"
+app_port: 8080

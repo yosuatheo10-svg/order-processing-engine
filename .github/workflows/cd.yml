@@ -1,0 +1,21 @@
+# Deploy simulasi di runner GitHub (server Lab 6 bersifat lokal, tidak bisa diakses GitHub)
+name: CD
+on:
+  push: {tags: ["v*"]}
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Siapkan rahasia sementara
+        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > deployments/.env
+      - name: Deploy dan migrasi database
+        run: docker compose -f deployments/docker-compose.yml up -d --build postgres redis api worker
+      - name: Healthcheck
+        run: curl --retry 20 --retry-delay 3 --retry-all-errors -fsS http://localhost:3000/healthz/ready
+      - name: Log jika gagal
+        if: failure()
+        run: docker compose -f deployments/docker-compose.yml logs --tail=100
