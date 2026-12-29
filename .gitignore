@@ -1,0 +1,7 @@
+node_modules/
+coverage/
+.env
+*.tfstate*
+*.tfvars
+*.pem
+deployments/monitoring/discord_webhook

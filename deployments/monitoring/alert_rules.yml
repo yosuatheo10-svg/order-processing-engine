@@ -1,0 +1,6 @@
+groups:
+  - name: order-api
+    rules:
+      - {alert: HighCpuUtilization, expr: 'rate(process_cpu_seconds_total{job="order-api"}[30s]) * 100 > 80', for: 10s}
+      - {alert: HighMemoryHeap, expr: 'nodejs_heap_size_used_bytes{job="order-api"} > 850e6', for: 30s}
+      - {alert: ApiServiceDown, expr: 'up{job="order-api"} == 0', for: 15s}

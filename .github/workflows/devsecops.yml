@@ -1,0 +1,13 @@
+name: DevSecOps Gate
+on: {pull_request: {branches: [main]}, push: {branches: [main]}}
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 git /repo --exit-code 1
+      - run: npm audit --audit-level=high
+        working-directory: backend
+      - run: docker build -t order-api:scan backend
+      - run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.65.0 image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 order-api:scan
