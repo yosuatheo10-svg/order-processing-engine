@@ -41,8 +41,8 @@ Catatan: rollback image tidak membatalkan migrasi database. Pastikan skema terba
 
 ## 5. Pencatatan Insiden & Post-Mortem (Blameless)
 
-- Tanggal Pengujian : [isi tanggal]
-- MTTD (Deteksi)    : [isi hasil ukur: load test dimulai sampai alert FIRING diterima]
-- MTTR (Pemulihan)  : [isi hasil ukur: perintah rollback sampai HTTP 200]
-- Akar Penyebab     : [isi ringkasan penyebab lonjakan beban]
-- Tindak Lanjut     : [isi perbaikan yang direncanakan]
+- Tanggal Pengujian : 2026-12-29
+- MTTD (Deteksi)    : belum diukur
+- MTTR (Pemulihan)  : 6 detik
+- Akar Penyebab     : simulasi beban lewat endpoint cpu-stress dan autocannon
+- Tindak Lanjut     : ukur MTTD, tambah replika API, uji beban POST orders
