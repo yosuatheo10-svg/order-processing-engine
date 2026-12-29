@@ -15,7 +15,7 @@ export function createApp({ db, queue }) {
   });
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 
-  app.get('/healthz/live', (req, res) => res.json({ status: 'ok' }));
+  app.get('/healthz/live', (req, res) => res.json({ status: 'ok', version: '1.1.0' }));
   app.get('/healthz/ready', async (req, res) => {
     try { await db.query('SELECT 1'); res.json({ status: 'ready' }); }
     catch { res.status(503).json({ status: 'not-ready' }); }
